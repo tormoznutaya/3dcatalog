@@ -1,0 +1,14 @@
+# Шаблон конфигурации подключения к БД.
+# Скопируйте этот файл в db.properties и при необходимости измените значения.
+# Файл db.properties добавлен в .gitignore — реальные пароли не попадают в репозиторий.
+#
+# По умолчанию используется встроенная H2 (embedded) в режиме совместимости
+# с PostgreSQL: база создаётся как файл в каталоге ./data, отдельный сервер
+# не нужен. Для запуска на PostgreSQL замените url/user/password/driver на
+# значения вашей инсталляции PostgreSQL (jdbc:postgresql://host/db,
+# org.postgresql.Driver).
+
+jdbc.url     = jdbc:h2:file:./data/kt4db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+jdbc.user    = sa
+jdbc.password =
+jdbc.driver  = org.h2.Driver

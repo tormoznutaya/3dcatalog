@@ -1,90 +1,149 @@
-# ООП-реализация на Java (КТ3)
+# 3D-каталог товаров — Java + СУБД (КТ4)
 
-## Версия JDK и инструмент сборки
-- **JDK**: OpenJDK 21 (LTS), сборка `javac` из JDK 21 (Temurin 21.0.5+11 или любая
-  другая совместимая сборка JDK 21). Подойдёт и более ранняя LTS — Java 17.
-- **Сборка**: `javac` без Maven/Gradle. Сторонних библиотек нет — только
-  стандартная библиотека Java (`java.base`).
+## Версии
+
+| Компонент | Версия |
+|-----------|--------|
+| JDK | OpenJDK 21 (LTS), Temurin 21.0.13.1+2 (подойдёт любая совместимая JDK 17/21) |
+| СУБД | H2 2.3.232 (встроенная, режим совместимости с PostgreSQL); SQL-скрипты переносимы на PostgreSQL 14+ |
+| Сборка | `javac` без Maven/Gradle |
+| Зависимости | единственная внешняя — JDBC-драйвер: `h2.jar` (для PostgreSQL — `postgresql-42.7.4.jar`) |
 
 ## Структура исходников
 
-Исходники лежат в папке `src/java/` корня репозитория (структура папок в
-архиве соответствует требованиям памятки КТ3 — `src/java/` обязательна).
-Каталог пакетов следует конвенции МРЭА: путь к файлу совпадает с именем
-пакета, как требует Java-конвенция «один публичный класс — один файл,
-папки зеркально повторяют пакет».
+```
+src/java/
+├── README.md                       этот файл
+├── db.properties.example           шаблон конфигурации подключения (секретов нет)
+├── .gitignore                      db.properties, out/, data/, *.db не коммитятся
+└── ru/mirea/kt3/                   пакет ru.mirea.kt3
+    ├── Main.java                   точка входа, демо (оба алгоритма + публикация модели)
+    ├── catalog/Catalog.java        in-memory снапшот каталога, бизнес-операции
+    ├── domain/                     Product, Tag, Model3D, Request, User (с валидацией)
+    ├── users/                      ContentManager, Designer3D, Merchandiser (роли)
+    ├── validation/                 Rule, ValidationResult, CompletenessRule (Алг.1), FormatRule
+    ├── search/                     SearchStrategy, SearchResult, TagSearchStrategy (Алг.2)
+    ├── db/                         JDBC: DatabaseConfig, ConnectionManager, SchemaInitializer,
+    │                               ProductRepository, TagRepository, ModelRepository,
+    │                               RequestRepository, UserRepository
+    └── tests/DemoTests.java        автоматизированные проверки (15 сценариев)
+```
 
-    src/java/
-        README.md                как собрать и запустить (этот файл)
-        ru/mirea/kt3/
-            Main.java            точка входа (package ru.mirea.kt3)
-            catalog/
-                Catalog.java     package ru.mirea.kt3.catalog
-            domain/
-                Product.java     package ru.mirea.kt3.domain
-                Tag.java
-                Model3D.java
-                Request.java
-                User.java        abstract
-            users/
-                Merchandiser.java    package ru.mirea.kt3.users  (extends User)
-                Designer3D.java
-                ContentManager.java
-            validation/
-                Rule.java            interface Rule<T>
-                ValidationResult.java
-                CompletenessRule.java   Алгоритм 1
-                FormatRule.java
-            search/
-                SearchStrategy.java  interface
-                SearchResult.java
-                TagSearchStrategy.java   Алгоритм 2
+Слои разделены по требованию памятки: пользовательский ввод/вывод — `Main`,
+бизнес-логика — `catalog`/`users`/`validation`/`search`, работа с данными — `db`.
 
-Всего 17 файлов `.java`, ~280 строк. Папки `catalog`, `domain`, `users`,
-`validation`, `search` соответствуют одноимённым подпакетам `ru.mirea.kt3.*`.
+## Подготовка окружения
+
+1. Установить JDK 21 и убедиться, что `javac` и `java` доступны:
+   ```bash
+   javac -version    # javac 21...
+   java -version     # openjdk version "21..."
+   ```
+2. Скачать JDBC-драйвер H2 (один JAR, ~2.6 МБ) и положить в `lib/h2.jar`
+   относительно корня репозитория:
+   - H2: https://repo1.maven.org/maven2/com/h2database/h2/2.3.232/h2-2.3.232.jar
+   - (для PostgreSQL вместо H2: https://jdbc.postgresql.org/download/postgresql-42.7.4.jar)
+3. Конфигурация подключения. По умолчанию используется встроенная H2
+   (файл БД в `./data/`, отдельный сервер не нужен) — никакой правки не
+   требуется. При желании скопируйте шаблон и измените значения:
+   ```bash
+   cp src/java/db.properties.example db.properties
+   ```
+   Файл `db.properties` уже в `.gitignore` — реальные пароли не попадут в репозиторий.
+   Значения можно также задать переменными окружения `JDBC_URL`, `JDBC_USER`,
+   `JDBC_PASSWORD`, `JDBC_DRIVER`.
+
+## Развёртывание БД с нуля
+
+SQL-скрипты лежат в `db/` корня репозитория и самостоятельны — БД
+разворачивается с нуля по ним:
+
+```bash
+# Вариант A (рекомендуется): программа сама создаёт схему при первом запуске.
+java -cp "out:lib/h2.jar" ru.mirea.kt3.Main          # при пустой БД выполнит db/schema.sql + db/seed.sql
+
+# Вариант B: явный сброс к демо-данным в любой момент.
+java -cp "out:lib/h2.jar" ru.mirea.kt3.Main --reset  # DROP + schema.sql + seed.sql
+
+# Вариант C: выполнить SQL вручную (для PostgreSQL — psql -f db/schema.sql).
+java -cp "lib/h2.jar" org.h2.tools.RunScript \
+  -url "jdbc:h2:file:./data/kt4db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE" \
+  -user sa -password "" -script db/schema.sql
+java -cp "lib/h2.jar" org.h2.tools.RunScript -url "..." -user sa -password "" -script db/seed.sql
+```
 
 ## Сборка и запуск
-Из корня репозитория. Путь к файлам совпадает с именем пакета, поэтому
-работает и стандартный glob, и `find`:
 
-    javac -encoding UTF-8 -d out $(find src/java -name '*.java')
-    java -cp out ru.mirea.kt3.Main
+Из корня репозитория:
 
-Альтернатива с glob (требуется `shopt -s globstar` в bash):
+```bash
+# Сборка (классы попадают в out/)
+javac -encoding UTF-8 -cp "lib/h2.jar" -d out $(find src/java -name '*.java')
 
-    javac -encoding UTF-8 -d out src/java/ru/mirea/kt3/**/*.java
-    java -cp out ru.mirea.kt3.Main
+# Запуск демо
+java -cp "out:lib/h2.jar" ru.mirea.kt3.Main
+```
 
-В Windows PowerShell `find` заменяется на `Get-ChildItem`:
+В Windows путь к классам разделяется `;` вместо `:`:
+```powershell
+javac -encoding UTF-8 -cp "lib\h2.jar" -d out (Get-ChildItem -Recurse -Filter *.java src\java | ForEach-Object { $_.FullName })
+java -cp "out;lib\h2.jar" ru.mirea.kt3.Main
+```
 
-    javac -encoding UTF-8 -d out (Get-ChildItem -Recurse -Filter *.java src\java | ForEach-Object { $_.FullName })
-    java -cp out ru.mirea.kt3.Main
+### Ожидаемый вывод
 
-Скомпилированные `.class` попадают в `out/ru/mirea/kt3/...` — структура
-выходной папки всегда следует объявлению пакета. Запускать нужно именно
-`ru.mirea.kt3.Main`.
+```
+Загружено из БД: товаров=3, моделей=3, тегов=6, заявок=3
 
-## Входные данные
-Тестовые данные захардкожены в `Main.java` и повторяют содержимое
-`src/example_data.json` из процедурной версии КТ2 (Python 3.12):
+Алгоритм 1. Заявка валидна: False
+Не хватает полей: ['id_модели', 'дата']
 
-- три товара: Стул (id 101), Стол (id 102), Лампа (id 103);
-- три 3D-модели: chair/table/lamp в формате glTF со статусом «опубликована»;
-- теги: дерево, кухня, мебель, офис, свет, декор;
-- невалидная заявка `id=2, id_товароведа=5` (отсутствуют `id_модели` и `дата`);
-- поисковый запрос `["дерево", "офис"]`.
+Алгоритм 2. Найдено моделей: 2
+- Стол (совпадений: 2)
+- Стул (совпадений: 1)
 
-## Ожидаемый вывод
-    Заявка валидна: False
-    Не хватает полей: ['id_модели', 'дата']
+Операция «Создать и опубликовать модель»:
+  создана модель id=9001, статус=черновик (до сохранения в БД)
+  сохранено в БД (транзакция: модель + тег)
+  модель опубликована (FormatRule пройден, статус сохранён)
+  перечитано из БД: id=9001, статус=опубликована, тегов=1
+(статус 'опубликована' сохранился после перезаписи в БД)
+```
 
-    Найдено моделей: 2
-    - Стол (совпадений: 2)
-    - Стул (совпадений: 1)
+Вывод Алгоритмов 1 и 2 посимвольно совпадает с КТ3 (и процедурной версией КТ2),
+но данные теперь читаются из СУБД, а не из захардкоженных списков.
 
-Вывод посимвольно совпадает с выводом процедурной версии
-`python src/main.py` из КТ2.
+## Повторение тестов и проверка в БД
 
-## Тесты
-Отдельных модульных тестов в этой контрольной точке нет. Корректность
-проверяется запуском `Main` и сравнением вывода с процедурной версией.
+```bash
+# Автоматизированные проверки (15 сценариев: оба алгоритма + ограничения БД)
+java -cp "out:lib/h2.jar" ru.mirea.kt3.tests.DemoTests
+# Ожидается: ИТОГО: passed=15, failed=0
+
+# Контрольные запросы (см. db/queries.sql)
+java -cp "lib/h2.jar" org.h2.tools.Shell \
+  -url "jdbc:h2:file:./data/kt4db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE" \
+  -user sa -password "" -sql "SELECT status, COUNT(*) FROM model_3d GROUP BY status"
+```
+
+Протокол тестирования (исходное состояние, действия, ожидаемые и фактические
+результаты) — в `tests/test_cases.md`.
+
+## Параметризованные запросы и транзакции
+
+- Все обращения к БД в пакете `db` используют `PreparedStatement` (защита от
+  SQL-инъекций, параметры подставляются через `?`).
+- Вставка модели вместе с тегами (`ModelRepository.saveModelWithTags`) выполняется
+  одной транзакцией (`setAutoCommit(false)` … `commit()`/`rollback()`): либо
+  модель и все связи внесены, либо ни одной.
+- Реальные пароли не хранятся в коде и репозитории — только в локальном
+  `db.properties` (в `.gitignore`) или переменных окружения.
+
+## Отличия от КТ3
+
+- Пакет переименован `java.ru.mirea.kt3` → `ru.mirea.kt3` (прежнее имя —
+  запрещённое `java.*`, JVM не грузила классы).
+- Данные загружаются из СУБД через репозитории, а не из `Main.loadTestData()`.
+- Добавлены валидация аргументов в конструкторах доменных классов (замечание #5
+  ревью КТ3) и поле `size_bytes` + проверка размера в `FormatRule` (замечание #6).
+- Добавлен пакет `db` (JDBC) и `tests` (автоматизированные проверки).

@@ -5,6 +5,9 @@ import ru.mirea.kt3.domain.User;
 
 import java.time.LocalDate;
 
+/**
+ * Товаровед: инициирует добавление товара и формирует заявку на 3D-модель.
+ */
 public class Merchandiser extends User {
     public Merchandiser(int id, String fullName) {
         super(id, fullName, "товаровед");

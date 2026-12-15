@@ -1,9 +1,14 @@
-package java.ru.mirea.kt3.validation;
+package ru.mirea.kt3.validation;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Результат проверки. Immutable value-object: создаётся только через
+ * фабрики ok()/fail(...), конструктор private (замечание #4 ревью КТ3).
+ * Инвариант: ok == true тогда и только тогда, когда список ошибок пуст.
+ */
 public class ValidationResult {
     private final boolean ok;
     private final List<String> errors;

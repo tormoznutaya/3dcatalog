@@ -1,0 +1,86 @@
+// Физическая ER-модель 3D-каталога товаров (КТ4)
+// Инструмент: Graphviz (dot). Исходник — этот файл (er_physical.gv),
+// изображение получается командой:
+//   dot -Tpng er_physical.gv -o er_physical.png
+// Шесть таблиц 3НФ; связь M:N (Model3D <-> Tag) разрешена через
+// связующую таблицу model_3d_tag. PK — первичный ключ, FK — внешний.
+digraph er_physical {
+    rankdir=LR;
+    bgcolor="white";
+    fontname="DejaVu Sans";
+    labelloc="t";
+    label=<<b>Физическая модель данных 3D-каталога товаров (КТ4)</b><br/>СУБД: H2 (режим PostgreSQL) / PostgreSQL · 6 таблиц · 3НФ>;
+    node [shape=plaintext fontname="DejaVu Sans" fontsize=11];
+    edge [fontname="DejaVu Sans" fontsize=10 color="#475569" arrowsize=0.8];
+
+    app_user [label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="#f8fafc">
+        <tr><td bgcolor="#1e40af" align="center"><font color="white"><b>app_user</b></font></td></tr>
+        <tr><td align="left"><b>PK</b> id : BIGINT</td></tr>
+        <tr><td align="left">full_name : VARCHAR(120) NOT NULL</td></tr>
+        <tr><td align="left">role : VARCHAR(30) NOT NULL CHECK(роли)</td></tr>
+      </table>
+    >];
+
+    product [label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="#f8fafc">
+        <tr><td bgcolor="#1e40af" align="center"><font color="white"><b>product</b></font></td></tr>
+        <tr><td align="left"><b>PK</b> id : BIGINT</td></tr>
+        <tr><td align="left">name : VARCHAR(120) NOT NULL</td></tr>
+        <tr><td align="left">description : VARCHAR(500)</td></tr>
+        <tr><td align="left">price : NUMERIC(10,2) NOT NULL CHECK(&gt;=0)</td></tr>
+      </table>
+    >];
+
+    tag [label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="#f8fafc">
+        <tr><td bgcolor="#15803d" align="center"><font color="white"><b>tag</b></font></td></tr>
+        <tr><td align="left"><b>PK</b> id : BIGINT</td></tr>
+        <tr><td align="left">name : VARCHAR(50) NOT NULL UNIQUE</td></tr>
+      </table>
+    >];
+
+    model_3d [label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="#f8fafc">
+        <tr><td bgcolor="#b45309" align="center"><font color="white"><b>model_3d</b></font></td></tr>
+        <tr><td align="left"><b>PK</b> id : BIGINT</td></tr>
+        <tr><td align="left"><b>FK</b> product_id : BIGINT NOT NULL</td></tr>
+        <tr><td align="left">file_path : VARCHAR(255) NOT NULL</td></tr>
+        <tr><td align="left">format : VARCHAR(10) NOT NULL CHECK(glTF,GLB)</td></tr>
+        <tr><td align="left">status : VARCHAR(20) NOT NULL CHECK(жизн.цикл)</td></tr>
+        <tr><td align="left">size_bytes : BIGINT CHECK(&gt;=0)</td></tr>
+        <tr><td align="left">created_at : TIMESTAMP NOT NULL DEFAULT now</td></tr>
+      </table>
+    >];
+
+    model_3d_tag [label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="#fef3c7">
+        <tr><td bgcolor="#a16207" align="center"><font color="white"><b>model_3d_tag</b> (M:N)</font></td></tr>
+        <tr><td align="left"><b>PK,FK</b> model_id : BIGINT</td></tr>
+        <tr><td align="left"><b>PK,FK</b> tag_id : BIGINT</td></tr>
+      </table>
+    >];
+
+    request [label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="#f8fafc">
+        <tr><td bgcolor="#7c3aed" align="center"><font color="white"><b>request</b></font></td></tr>
+        <tr><td align="left"><b>PK</b> id : BIGINT</td></tr>
+        <tr><td align="left"><b>FK</b> user_id : BIGINT NOT NULL</td></tr>
+        <tr><td align="left"><b>FK</b> model_id : BIGINT (nullable)</td></tr>
+        <tr><td align="left">request_date : DATE (nullable)</td></tr>
+        <tr><td align="left">status : VARCHAR(20) NOT NULL DEFAULT 'NEW'</td></tr>
+        <tr><td align="left">created_at : TIMESTAMP NOT NULL DEFAULT now</td></tr>
+      </table>
+    >];
+
+    // Внешние ключи: сторона N (FK) -> сторона 1 (PK). Метка — кардинальность.
+    model_3d   -> product        [taillabel="N" headlabel="1" label="product_id  (ON DELETE CASCADE)"];
+    model_3d_tag -> model_3d     [taillabel="N" headlabel="1" label="model_id  (CASCADE)"];
+    model_3d_tag -> tag          [taillabel="N" headlabel="1" label="tag_id  (CASCADE)"];
+    request    -> app_user      [taillabel="N" headlabel="1" label="user_id"];
+    request    -> model_3d      [taillabel="N" headlabel="1" label="model_id (nullable)"];
+
+    // порядок для компактной раскладки
+    { rank=same; product; tag; }
+    { rank=same; model_3d; app_user; }
+}

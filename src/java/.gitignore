@@ -1,14 +1,22 @@
-# Java (КТ3)
-*.class
+# Локальная конфигурация подключения (содержит возможные секреты) — не коммитить
+db.properties
+
+# Файлы встроенной БД H2
+/data/
+*.db
+*.db.*
+*.lock.db
+*.trace.db
+
+# Скомпилированные классы и кэш сборки
 out/
 build/
-target/
+*.class
+
+# Файлы IDE
 .idea/
 *.iml
 .vscode/
 .settings/
 .classpath
 .project
-bin/
-*.log
-*.tmp
